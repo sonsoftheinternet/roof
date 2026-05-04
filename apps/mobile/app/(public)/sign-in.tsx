@@ -179,11 +179,12 @@ export default function SignInScreen() {
         await signIn(provider, { code });
       }
     } catch (error) {
-      setAuthError(
+      const message =
         error instanceof Error
           ? error.message
-          : `Could not sign in with ${providerLabel}.`,
-      );
+          : `Could not sign in with ${providerLabel}.`;
+
+      setAuthError(message);
     } finally {
       setIsSigningIn(false);
     }
