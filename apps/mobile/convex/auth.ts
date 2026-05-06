@@ -10,33 +10,73 @@ import {
 } from "./lib/community";
 import { isAdminRole, resolveManagedRole } from "./lib/auth";
 
+type AppProfile = {
+  id: string;
+  name: string;
+  email?: string;
+  image?: string;
+  username: string;
+};
+
+function firstString(
+  profile: Record<string, unknown>,
+  keys: string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = profile[key];
+
+    if (typeof value === "string" && value.trim()) {
+      return value;
+    }
+
+    if (typeof value === "number") {
+      return String(value);
+    }
+  }
+
+  return undefined;
+}
+
+function requireOAuthId(
+  provider: string,
+  profile: Record<string, unknown>,
+  keys: string[],
+) {
+  const id = firstString(profile, keys);
+
+  if (!id) {
+    throw new Error(`${provider} did not return an account id.`);
+  }
+
+  return id;
+}
+
 function googleProfile(profile: Record<string, unknown>) {
+  const email = firstString(profile, ["email"]);
+  const fallbackUsername = email?.split("@")[0];
+
   return {
-    id: String(profile.id ?? ""),
-    name: String(profile.name ?? profile.given_name ?? ""),
-    email: typeof profile.email === "string" ? profile.email : undefined,
-    image:
-      typeof profile.picture === "string"
-        ? profile.picture
-        : typeof profile.image === "string"
-          ? profile.image
-          : undefined,
-    username: normalizeUsername(String(profile.given_name ?? profile.name ?? "")),
+    id: firstString(profile, ["sub", "id"]) ?? "",
+    name: firstString(profile, ["name", "given_name", "username"]) ?? "",
+    email,
+    image: firstString(profile, ["picture", "image"]),
+    username: normalizeUsername(
+      firstString(profile, ["username", "given_name", "name"]) ??
+        fallbackUsername ??
+        "",
+    ),
   };
 }
 
 function githubProfile(profile: Record<string, unknown>) {
   return {
-    id: String(profile.id ?? ""),
-    name: String(profile.name ?? profile.login ?? ""),
-    email: typeof profile.email === "string" ? profile.email : undefined,
-    image:
-      typeof profile.avatar_url === "string"
-        ? profile.avatar_url
-        : typeof profile.image === "string"
-          ? profile.image
-          : undefined,
-    username: normalizeUsername(String(profile.login ?? profile.name ?? "")),
+    id: firstString(profile, ["id"]) ?? "",
+    name: firstString(profile, ["name", "login", "username"]) ?? "",
+    email: firstString(profile, ["email"]),
+    image: firstString(profile, ["avatar_url", "image"]),
+    username: normalizeUsername(
+      firstString(profile, ["login", "username", "name"]) ?? "",
+    ),
   };
 }
 
@@ -55,16 +95,79 @@ function normalizeEmail(email: string | undefined) {
   return email?.trim().toLowerCase();
 }
 
+async function findPreferredUserByEmail(
+  ctx: any,
+  email: string,
+  currentUserId?: string,
+) {
+  const users = await ctx.db
+    .query("users")
+    .withIndex("email", (q: any) => q.eq("email", email))
+    .take(20);
+
+  if (users.length === 0) {
+    return null;
+  }
+
+  return (
+    users.find((user: any) => user.status === "active") ??
+    users.find(
+      (user: any) => currentUserId !== undefined && user._id === currentUserId,
+    ) ??
+    users.find((user: any) => user.status === "invited") ??
+    users[0]
+  );
+}
+
+async function updateUserFromProfile(
+  ctx: any,
+  user: any,
+  profile: AppProfile,
+  invite: any,
+) {
+  const role = resolveManagedRole(
+    user.username,
+    invite?.role ?? user.role ?? "member",
+  );
+
+  await ctx.db.patch(user._id, {
+    name: profile.name || user.name,
+    image: profile.image ?? user.image,
+    email: normalizeEmail(profile.email) ?? user.email,
+    displayName: user.displayName || profile.name || user.username,
+    avatarUrl: profile.image ?? user.avatarUrl,
+    batchIds: invite?.batchIds ?? user.batchIds,
+    role,
+  });
+
+  if (isAdminRole(role)) {
+    await ensureDefaultCategories(ctx);
+  }
+
+  await ensureDefaultBatches(ctx);
+
+  return user._id;
+}
+
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
     GitHub({
       profile(profile) {
-        return githubProfile(profile as Record<string, unknown>);
+        return {
+          ...githubProfile(profile as Record<string, unknown>),
+          id: requireOAuthId("GitHub", profile as Record<string, unknown>, ["id"]),
+        };
       },
     }),
     Google({
       profile(profile) {
-        return googleProfile(profile as Record<string, unknown>);
+        return {
+          ...googleProfile(profile as Record<string, unknown>),
+          id: requireOAuthId("Google", profile as Record<string, unknown>, [
+            "sub",
+            "id",
+          ]),
+        };
       },
     }),
   ],
@@ -85,61 +188,30 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
           throw new Error("Expected existing user to be present.");
         }
 
-        const role = resolveManagedRole(
-          profile.username,
-          invite?.role ?? existingUser.role ?? "member",
-        );
+        if (normalizedEmail && existingUser.status !== "active") {
+          const preferredUser = await findPreferredUserByEmail(
+            ctx,
+            normalizedEmail,
+            args.existingUserId,
+          );
 
-        await ctx.db.patch(args.existingUserId, {
-          authUserId: existingUser.authUserId,
-          username: existingUser.username,
-          name: profile.name || existingUser.name,
-          image: profile.image ?? existingUser.image,
-          email: normalizedEmail ?? existingUser.email,
-          displayName: existingUser.displayName || profile.name || existingUser.username,
-          avatarUrl: profile.image ?? existingUser.avatarUrl,
-          batchIds: invite?.batchIds ?? existingUser.batchIds,
-          role,
-        });
-
-        if (isAdminRole(role)) {
-          await ensureDefaultCategories(ctx);
+          if (
+            preferredUser !== null &&
+            preferredUser._id !== args.existingUserId &&
+            preferredUser.status === "active"
+          ) {
+            return await updateUserFromProfile(ctx, preferredUser, profile, invite);
+          }
         }
 
-        await ensureDefaultBatches(ctx);
-
-        return args.existingUserId;
+        return await updateUserFromProfile(ctx, existingUser, profile, invite);
       }
 
       if (normalizedEmail) {
-        const userWithSameEmail = await ctx.db
-          .query("users")
-          .withIndex("email" as any, (q: any) => q.eq("email", normalizedEmail))
-          .unique();
+        const userWithSameEmail = await findPreferredUserByEmail(ctx, normalizedEmail);
 
         if (userWithSameEmail !== null) {
-          const role = resolveManagedRole(
-            profile.username,
-            invite?.role ?? userWithSameEmail.role ?? "member",
-          );
-
-          await ctx.db.patch(userWithSameEmail._id, {
-            name: profile.name || userWithSameEmail.name,
-            image: profile.image ?? userWithSameEmail.image,
-            email: normalizedEmail,
-            displayName: userWithSameEmail.displayName || profile.name || userWithSameEmail.username,
-            avatarUrl: profile.image ?? userWithSameEmail.avatarUrl,
-            batchIds: invite?.batchIds ?? userWithSameEmail.batchIds,
-            role,
-          });
-
-          if (isAdminRole(role)) {
-            await ensureDefaultCategories(ctx);
-          }
-
-          await ensureDefaultBatches(ctx);
-
-          return userWithSameEmail._id;
+          return await updateUserFromProfile(ctx, userWithSameEmail, profile, invite);
         }
       }
 
