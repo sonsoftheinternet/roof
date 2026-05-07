@@ -31,6 +31,8 @@ export const DEFAULT_BATCHES = [
     label: "Dec25 Barcelona",
     houseName: "Kubrick",
     cityName: "Barcelona",
+    badgeCode: "k25",
+    badgeColor: "#c56f42",
     startsOn: "2025-12-15",
     endsOn: "2025-12-22",
     sortOrder: 0,
@@ -40,6 +42,8 @@ export const DEFAULT_BATCHES = [
     label: "Apr26 Valencia",
     houseName: "Apr26 Valencia",
     cityName: "Valencia",
+    badgeCode: "v26",
+    badgeColor: "#4ba68f",
     sortOrder: 1,
   },
 ] as const;
@@ -59,6 +63,48 @@ export function slugify(value: string, maxLength = 48) {
 
 export function slugifyCategory(value: string) {
   return slugify(value);
+}
+
+export function normalizeBadgeCode(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .slice(0, 6);
+}
+
+export function normalizeBadgeColor(value: string) {
+  const normalized = value.trim();
+
+  if (!/^#[0-9a-fA-F]{6}$/.test(normalized)) {
+    throw new Error("Use a 6-digit hex color like #c56f42.");
+  }
+
+  return normalized.toLowerCase();
+}
+
+export function inferBadgeCode({
+  label,
+  houseName,
+  cityName,
+  startsOn,
+}: {
+  label: string;
+  houseName: string;
+  cityName: string;
+  startsOn?: string;
+}) {
+  const normalizedHouse = normalizeBadgeCode(houseName);
+  const normalizedCity = normalizeBadgeCode(cityName);
+  const houseLooksSeasonal =
+    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\d{2}/.test(
+      normalizedHouse,
+    ) || normalizedHouse.includes(normalizedCity);
+  const source = houseLooksSeasonal ? normalizedCity : normalizedHouse;
+  const firstLetter = source[0] ?? normalizedCity[0];
+  const yearMatch = (startsOn ?? label).match(/(?:20)?(\d{2})/);
+
+  return `${firstLetter ?? "b"}${yearMatch?.[1] ?? ""}`.slice(0, 6);
 }
 
 export async function findActiveInviteByUsername(ctx: any, githubUsername: string) {

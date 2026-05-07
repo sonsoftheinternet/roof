@@ -8,18 +8,20 @@ type Batch = {
   label: string;
   houseName: string;
   cityName: string;
+  badgeCode?: string;
+  badgeColor?: string;
   startsOn?: string;
   endsOn?: string;
 };
 
 type BadgeType = "core";
 
-const badgeAccents = [
-  { backgroundColor: "#2b2419", borderColor: "#b99563" },
-  { backgroundColor: "#172427", borderColor: "#6ea7a0" },
-  { backgroundColor: "#281c22", borderColor: "#b87d92" },
-  { backgroundColor: "#1f2318", borderColor: "#8ea160" },
-] as const;
+const fallbackBadgeColors = ["#c56f42", "#4ba68f", "#d6b35a", "#b87d92"] as const;
+const coreBadge = {
+  code: "core",
+  label: "SOTI team",
+  color: "#ead17a",
+};
 
 function formatDateRange(batch: Batch) {
   const startsOn = formatShortCalendarDate(batch.startsOn);
@@ -30,6 +32,55 @@ function formatDateRange(batch: Batch) {
   }
 
   return startsOn ?? endsOn;
+}
+
+function normalizeBadgeCode(batch: Batch) {
+  if (batch.badgeCode?.trim()) {
+    return batch.badgeCode.trim().toLowerCase().slice(0, 6);
+  }
+
+  const houseCode = batch.houseName.trim().replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const cityCode = batch.cityName.trim().replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const houseLooksSeasonal =
+    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\d{2}/.test(
+      houseCode,
+    ) || houseCode.includes(cityCode);
+  const source = houseLooksSeasonal ? cityCode : houseCode;
+  const firstLetter = (source || cityCode || batch.label).slice(0, 1).toLowerCase();
+  const yearMatch = [batch.startsOn, batch.label].filter(Boolean).join(" ").match(/(?:20)?(\d{2})/);
+
+  return `${firstLetter || "b"}${yearMatch?.[1] ?? ""}`.slice(0, 6);
+}
+
+function normalizeColor(value: string | undefined, fallback: string) {
+  return value && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+function BadgeChip({
+  code,
+  label,
+  color,
+  compact,
+}: {
+  code: string;
+  label: string;
+  color: string;
+  compact: boolean;
+}) {
+  return (
+    <View style={[styles.badge, compact ? styles.badgeCompact : null]}>
+      <Text
+        style={[
+          styles.code,
+          { color },
+          compact ? styles.codeCompact : null,
+        ]}
+      >
+        {code}
+      </Text>
+      {!compact ? <Text style={styles.label}>{label}</Text> : null}
+    </View>
+  );
 }
 
 export function BatchBadges({
@@ -48,56 +99,30 @@ export function BatchBadges({
   }
 
   return (
-    <View style={styles.badges}>
+    <View style={[styles.badges, compact ? styles.badgesCompact : null]}>
       {hasCoreBadge ? (
-        <View
-          style={[
-            styles.badge,
-            styles.coreBadge,
-            compact ? styles.badgeCompact : null,
-          ]}
-        >
-          <Text
-            style={[
-              styles.houseName,
-              styles.coreText,
-              compact ? styles.houseNameCompact : null,
-            ]}
-          >
-            Core
-          </Text>
-          <Text
-            style={[
-              styles.batchLabel,
-              styles.coreLabel,
-              compact ? styles.batchLabelCompact : null,
-            ]}
-          >
-            SOTI team
-          </Text>
-        </View>
+        <BadgeChip
+          code={coreBadge.code}
+          label={coreBadge.label}
+          color={coreBadge.color}
+          compact={compact}
+        />
       ) : null}
       {batches.map((batch, index) => {
-        const accent = badgeAccents[index % badgeAccents.length];
+        const color = normalizeColor(
+          batch.badgeColor,
+          fallbackBadgeColors[index % fallbackBadgeColors.length],
+        );
         const dateRange = formatDateRange(batch);
 
         return (
-          <View
+          <BadgeChip
             key={batch._id ?? `${batch.label}-${index}`}
-            style={[
-              styles.badge,
-              compact ? styles.badgeCompact : null,
-              accent,
-            ]}
-          >
-            <Text style={[styles.houseName, compact ? styles.houseNameCompact : null]}>
-              {batch.houseName}
-            </Text>
-            <Text style={[styles.batchLabel, compact ? styles.batchLabelCompact : null]}>
-              {batch.label}
-              {dateRange ? ` - ${dateRange}` : ""}
-            </Text>
-          </View>
+            code={normalizeBadgeCode(batch)}
+            label={`${batch.houseName}${dateRange ? ` - ${dateRange}` : ""}`}
+            color={color}
+            compact={compact}
+          />
         );
       })}
     </View>
@@ -106,45 +131,35 @@ export function BatchBadges({
 
 const styles = StyleSheet.create({
   badges: {
+    alignItems: "baseline",
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
   },
+  badgesCompact: {
+    gap: 6,
+  },
   badge: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 2,
+    alignItems: "baseline",
+    flexDirection: "row",
+    gap: 6,
   },
   badgeCompact: {
-    paddingHorizontal: 9,
-    paddingVertical: 6,
+    minHeight: 18,
   },
-  coreBadge: {
-    backgroundColor: "#f7f1e5",
-    borderColor: "#f7f1e5",
-  },
-  coreText: {
-    color: colors.background,
-  },
-  coreLabel: {
-    color: "#5f584e",
-  },
-  houseName: {
-    color: colors.ink,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  houseNameCompact: {
+  code: {
     fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 16,
   },
-  batchLabel: {
+  codeCompact: {
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  label: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: "600",
-  },
-  batchLabelCompact: {
-    fontSize: 11,
+    fontWeight: "700",
   },
 });

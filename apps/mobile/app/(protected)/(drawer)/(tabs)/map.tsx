@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +15,6 @@ import { BuilderMap } from "@/components/builder-map";
 import { BatchBadges } from "@/components/batch-badges";
 import { MentionText } from "@/components/mention-text";
 import { ProfileUsername } from "@/components/profile-username";
-import { PrimaryButton } from "@/components/primary-button";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { useQuery } from "@/lib/convex";
 import { colors, layout } from "@/lib/theme";
@@ -81,34 +81,51 @@ export default function MapTabScreen() {
         {members?.length ? (
           members.map((member) => (
             <View key={member._id} style={styles.memberRow}>
-              <Text style={styles.memberName}>{member.displayName}</Text>
-              <Text style={styles.memberMeta}>
-                <ProfileUsername
-                  username={member.username}
-                  muted
-                  style={styles.memberMetaUsername}
-                />{" "}
-                - {member.cityName}
-              </Text>
-              <BatchBadges
-                batches={member.batches ?? []}
-                badgeTypes={member.badgeTypes ?? []}
-                compact
-              />
-              {member.bio ? (
-                <MentionText text={member.bio} style={styles.memberBio} />
-              ) : null}
-              <PrimaryButton
-                label="View profile"
-                onPress={() =>
-                  router.push({
-                    pathname: "/(protected)/member/[username]",
-                    params: { username: member.username },
-                  })
-                }
-                variant="secondary"
-              />
-              <WhatsAppButton phone={member.phone} label="Message on WhatsApp" />
+              <View style={styles.memberMain}>
+                <View style={styles.memberIdentity}>
+                  <View style={styles.memberTitleRow}>
+                    <Text style={styles.memberName}>{member.displayName}</Text>
+                    <BatchBadges
+                      batches={member.batches ?? []}
+                      badgeTypes={member.badgeTypes ?? []}
+                      compact
+                    />
+                  </View>
+                  <Text style={styles.memberMeta}>
+                    <ProfileUsername
+                      username={member.username}
+                      muted
+                      style={styles.memberMetaUsername}
+                    />{" "}
+                    - {member.cityName}
+                  </Text>
+                  {member.bio ? (
+                    <MentionText
+                      text={member.bio}
+                      style={styles.memberBio}
+                      numberOfLines={2}
+                    />
+                  ) : null}
+                </View>
+                <View style={styles.memberActions}>
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(protected)/member/[username]",
+                        params: { username: member.username },
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.profileLink,
+                      pressed ? styles.pressed : null,
+                    ]}
+                  >
+                    <Text style={styles.profileLinkText}>Profile</Text>
+                  </Pressable>
+                  <WhatsAppButton phone={member.phone} label="WhatsApp" compact />
+                </View>
+              </View>
             </View>
           ))
         ) : (
@@ -132,7 +149,7 @@ const styles = StyleSheet.create({
     maxWidth: layout.feedMaxWidth,
     padding: layout.pagePadding,
     width: "100%",
-    gap: 14,
+    gap: 16,
   },
   hero: {
     paddingVertical: 10,
@@ -160,17 +177,34 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   list: {
-    gap: 12,
+    gap: 0,
   },
   memberRow: {
     borderTopColor: colors.border,
     borderTopWidth: 1,
     paddingVertical: 16,
+  },
+  memberMain: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 16,
+    justifyContent: "space-between",
+  },
+  memberIdentity: {
+    flex: 1,
     gap: 8,
+    minWidth: 0,
+  },
+  memberTitleRow: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingBottom: 4,
   },
   memberName: {
     color: colors.ink,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
   },
   memberMeta: {
@@ -185,5 +219,27 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
+  },
+  memberActions: {
+    alignItems: "flex-end",
+    gap: 8,
+  },
+  profileLink: {
+    alignItems: "center",
+    borderColor: colors.border,
+    borderRadius: 6,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 36,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  profileLinkText: {
+    color: colors.ink,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  pressed: {
+    opacity: 0.86,
   },
 });

@@ -46,6 +46,8 @@ export default defineSchema({
     label: v.string(),
     houseName: v.string(),
     cityName: v.string(),
+    badgeCode: v.optional(v.string()),
+    badgeColor: v.optional(v.string()),
     startsOn: v.optional(v.string()),
     endsOn: v.optional(v.string()),
     sortOrder: v.number(),

@@ -150,6 +150,8 @@ export default function AdminScreen() {
   const [newBatchLabel, setNewBatchLabel] = useState("");
   const [newBatchHouseName, setNewBatchHouseName] = useState("");
   const [newBatchCityName, setNewBatchCityName] = useState("");
+  const [newBatchBadgeCode, setNewBatchBadgeCode] = useState("");
+  const [newBatchBadgeColor, setNewBatchBadgeColor] = useState("");
   const [newBatchStartsOn, setNewBatchStartsOn] = useState("");
   const [newBatchEndsOn, setNewBatchEndsOn] = useState("");
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -270,6 +272,8 @@ export default function AdminScreen() {
   const safeMembers = members ?? [];
   const safeCategories = categories ?? [];
   const safeBatches = batches ?? [];
+  const isSuperAdmin =
+    viewerState?.kind === "active" && viewerState.user.role === "super-admin";
   const activeTabConfig =
     adminTabs.find((tab) => tab.key === activeTab) ?? adminTabs[0];
 
@@ -408,6 +412,12 @@ export default function AdminScreen() {
         label: newBatchLabel,
         houseName: newBatchHouseName,
         cityName: newBatchCityName,
+        ...(isSuperAdmin && newBatchBadgeCode.trim()
+          ? { badgeCode: newBatchBadgeCode }
+          : {}),
+        ...(isSuperAdmin && newBatchBadgeColor.trim()
+          ? { badgeColor: newBatchBadgeColor }
+          : {}),
         startsOn: dates.startsOn,
         endsOn: dates.endsOn,
         sortOrder: editableBatches.length,
@@ -415,6 +425,8 @@ export default function AdminScreen() {
       setNewBatchLabel("");
       setNewBatchHouseName("");
       setNewBatchCityName("");
+      setNewBatchBadgeCode("");
+      setNewBatchBadgeColor("");
       setNewBatchStartsOn("");
       setNewBatchEndsOn("");
     } catch (error) {
@@ -457,6 +469,8 @@ export default function AdminScreen() {
         label: batch.label,
         houseName: batch.houseName,
         cityName: batch.cityName,
+        ...(isSuperAdmin ? { badgeCode: batch.badgeCode ?? "" } : {}),
+        ...(isSuperAdmin ? { badgeColor: batch.badgeColor ?? "" } : {}),
         startsOn: dates.startsOn,
         endsOn: dates.endsOn,
         sortOrder: Number(batch.sortOrder) || 0,
@@ -844,6 +858,28 @@ export default function AdminScreen() {
               style={styles.input}
               value={newBatchCityName}
             />
+            {isSuperAdmin ? (
+              <View style={styles.badgeStyleFields}>
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onChangeText={setNewBatchBadgeCode}
+                  placeholder="Badge code, e.g. k25"
+                  placeholderTextColor={colors.muted}
+                  style={[styles.input, styles.badgeCodeInput]}
+                  value={newBatchBadgeCode}
+                />
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onChangeText={setNewBatchBadgeColor}
+                  placeholder="#c56f42"
+                  placeholderTextColor={colors.muted}
+                  style={[styles.input, styles.badgeColorInput]}
+                  value={newBatchBadgeColor}
+                />
+              </View>
+            ) : null}
             <View style={styles.dateRow}>
               <TextInput
                 onChangeText={setNewBatchStartsOn}
@@ -920,6 +956,54 @@ export default function AdminScreen() {
                     style={styles.input}
                     value={batch.cityName}
                   />
+                  {isSuperAdmin ? (
+                    <View style={styles.badgeStyleFields}>
+                      <TextInput
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        onChangeText={(value) =>
+                          setEditableBatches((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? { ...item, badgeCode: value }
+                                : item,
+                            ),
+                          )
+                        }
+                        placeholder="Badge code"
+                        placeholderTextColor={colors.muted}
+                        style={[styles.input, styles.badgeCodeInput]}
+                        value={batch.badgeCode ?? ""}
+                      />
+                      <View style={styles.badgeColorField}>
+                        <View
+                          style={[
+                            styles.colorSwatch,
+                            /^#[0-9a-fA-F]{6}$/.test(batch.badgeColor ?? "")
+                              ? { backgroundColor: batch.badgeColor }
+                              : null,
+                          ]}
+                        />
+                        <TextInput
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          onChangeText={(value) =>
+                            setEditableBatches((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === index
+                                  ? { ...item, badgeColor: value }
+                                  : item,
+                              ),
+                            )
+                          }
+                          placeholder="#c56f42"
+                          placeholderTextColor={colors.muted}
+                          style={[styles.input, styles.badgeColorInput]}
+                          value={batch.badgeColor ?? ""}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
                   <View style={styles.dateRow}>
                     <TextInput
                       onChangeText={(value) =>
@@ -1208,6 +1292,34 @@ const styles = StyleSheet.create({
   dateInput: {
     flex: 1,
     minWidth: 0,
+  },
+  badgeStyleFields: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  badgeCodeInput: {
+    flex: 1,
+    minWidth: 150,
+  },
+  badgeColorField: {
+    alignItems: "center",
+    flexDirection: "row",
+    flex: 1,
+    gap: 8,
+    minWidth: 170,
+  },
+  badgeColorInput: {
+    flex: 1,
+    minWidth: 120,
+  },
+  colorSwatch: {
+    backgroundColor: colors.selectedSoft,
+    borderColor: colors.border,
+    borderRadius: 999,
+    borderWidth: 1,
+    height: 28,
+    width: 28,
   },
   inviteRow: {
     flexDirection: "row",

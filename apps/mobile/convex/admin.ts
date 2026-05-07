@@ -6,6 +6,9 @@ import {
   ensureDefaultBatches,
   ensureDefaultCategories,
   findActiveInviteByUsername,
+  inferBadgeCode,
+  normalizeBadgeCode,
+  normalizeBadgeColor,
   normalizeUsername,
   slugify,
   slugifyCategory,
@@ -62,6 +65,21 @@ async function assertValidBatchIds(ctx: any, batchIds: Id<"batches">[]) {
 
 function normalizeBadgeTypes(badgeTypes: ("core")[] | undefined) {
   return [...new Set(badgeTypes ?? [])];
+}
+
+function requireSuperAdminRole(admin: { role: string }) {
+  if (admin.role !== "super-admin") {
+    throw new Error("Super-admin access is required to edit badge colors.");
+  }
+}
+
+function resolveBadgeCode(
+  value: string | undefined,
+  fallback: Parameters<typeof inferBadgeCode>[0],
+) {
+  const normalized = value === undefined ? "" : normalizeBadgeCode(value);
+
+  return normalized || inferBadgeCode(fallback);
 }
 
 async function ensureSauraSuperAdmin(ctx: any) {
@@ -449,27 +467,49 @@ export const createBatch = mutation({
     label: v.string(),
     houseName: v.string(),
     cityName: v.string(),
+    badgeCode: v.optional(v.string()),
+    badgeColor: v.optional(v.string()),
     startsOn: v.optional(v.string()),
     endsOn: v.optional(v.string()),
     sortOrder: v.number(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    const admin = await requireAdmin(ctx);
 
     const label = args.label.trim();
+    const houseName = args.houseName.trim();
+    const cityName = args.cityName.trim();
     const slug = slugify(label);
     const dates = normalizeCalendarDateRange({
       startsOn: args.startsOn,
       endsOn: args.endsOn,
     });
+    const hasCustomBadgeStyle =
+      args.badgeCode !== undefined || args.badgeColor !== undefined;
+
+    if (hasCustomBadgeStyle) {
+      requireSuperAdminRole(admin);
+    }
 
     await ensureUniqueBatchSlug(ctx, slug);
 
     await ctx.db.insert("batches", {
       slug,
       label,
-      houseName: args.houseName.trim(),
-      cityName: args.cityName.trim(),
+      houseName,
+      cityName,
+      badgeCode:
+        args.badgeCode !== undefined
+          ? resolveBadgeCode(args.badgeCode, {
+              label,
+              houseName,
+              cityName,
+              startsOn: dates.startsOn,
+            })
+          : inferBadgeCode({ label, houseName, cityName, startsOn: dates.startsOn }),
+      ...(args.badgeColor !== undefined && args.badgeColor.trim() !== ""
+        ? { badgeColor: normalizeBadgeColor(args.badgeColor) }
+        : {}),
       startsOn: dates.startsOn,
       endsOn: dates.endsOn,
       sortOrder: args.sortOrder,
@@ -484,28 +524,51 @@ export const updateBatch = mutation({
     label: v.string(),
     houseName: v.string(),
     cityName: v.string(),
+    badgeCode: v.optional(v.string()),
+    badgeColor: v.optional(v.string()),
     startsOn: v.optional(v.string()),
     endsOn: v.optional(v.string()),
     sortOrder: v.number(),
     isActive: v.boolean(),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    const admin = await requireAdmin(ctx);
 
     const label = args.label.trim();
+    const houseName = args.houseName.trim();
+    const cityName = args.cityName.trim();
     const slug = slugify(label);
     const dates = normalizeCalendarDateRange({
       startsOn: args.startsOn,
       endsOn: args.endsOn,
     });
+    const hasCustomBadgeStyle =
+      args.badgeCode !== undefined || args.badgeColor !== undefined;
+
+    if (hasCustomBadgeStyle) {
+      requireSuperAdminRole(admin);
+    }
 
     await ensureUniqueBatchSlug(ctx, slug, args.batchId);
 
     await ctx.db.patch(args.batchId, {
       slug,
       label,
-      houseName: args.houseName.trim(),
-      cityName: args.cityName.trim(),
+      houseName,
+      cityName,
+      ...(hasCustomBadgeStyle
+        ? {
+            badgeCode: resolveBadgeCode(args.badgeCode, {
+              label,
+              houseName,
+              cityName,
+              startsOn: dates.startsOn,
+            }),
+            ...(args.badgeColor !== undefined && args.badgeColor.trim() !== ""
+              ? { badgeColor: normalizeBadgeColor(args.badgeColor) }
+              : {}),
+          }
+        : {}),
       startsOn: dates.startsOn,
       endsOn: dates.endsOn,
       sortOrder: args.sortOrder,
