@@ -53,6 +53,37 @@ export default defineSchema({
   })
     .index("by_slug", ["slug"])
     .index("by_sortOrder", ["sortOrder"]),
+  membershipCards: defineTable({
+    userId: v.id("users"),
+    batchId: v.optional(v.id("batches")),
+    credentialYear: v.number(),
+    sequenceNumber: v.number(),
+    displayId: v.string(),
+    verificationSlug: v.string(),
+    placeCode: v.string(),
+    placeNameSnapshot: v.string(),
+    displayNameSnapshot: v.string(),
+    batchLabelSnapshot: v.string(),
+    batchHouseNameSnapshot: v.optional(v.string()),
+    claimedAt: v.number(),
+    issuedAt: v.number(),
+    status: v.union(v.literal("active"), v.literal("revoked")),
+    schemaVersion: v.number(),
+    linkedinAddedAt: v.optional(v.number()),
+  })
+    .index("by_userId_and_credentialYear", ["userId", "credentialYear"])
+    .index("by_displayId", ["displayId"])
+    .index("by_verificationSlug", ["verificationSlug"])
+    .index("by_credentialYear_and_sequenceNumber", [
+      "credentialYear",
+      "sequenceNumber",
+    ]),
+  membershipCounters: defineTable({
+    scope: v.string(),
+    credentialYear: v.number(),
+    nextSequenceNumber: v.number(),
+    updatedAt: v.number(),
+  }).index("by_scope", ["scope"]),
   categories: defineTable({
     slug: v.string(),
     name: v.string(),

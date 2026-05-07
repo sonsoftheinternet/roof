@@ -2,6 +2,7 @@ import { v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import { requireActiveUser } from "./lib/auth";
+import { getMembershipClaimState } from "./lib/membership";
 
 export const unreadCount = query({
   args: {},
@@ -11,8 +12,13 @@ export const unreadCount = query({
       .query("notifications")
       .withIndex("by_user_createdAt", (q) => q.eq("userId", user._id))
       .collect();
+    const membershipState = await getMembershipClaimState(ctx, user);
+    const claimableMembershipCount = membershipState.kind === "eligible" ? 1 : 0;
 
-    return notifications.filter((notification) => notification.readAt === undefined).length;
+    return (
+      notifications.filter((notification) => notification.readAt === undefined).length +
+      claimableMembershipCount
+    );
   },
 });
 

@@ -4,6 +4,7 @@ export default function PublicLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="sign-in" />
+      <Stack.Screen name="membership/[verificationSlug]" />
     </Stack>
   );
 }
