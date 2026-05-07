@@ -172,6 +172,7 @@ export const getByVerificationSlug = query({
     return {
       credentialYear: card.credentialYear,
       displayId: card.displayId,
+      sequenceNumber: card.sequenceNumber,
       placeNameSnapshot: card.placeNameSnapshot,
       displayNameSnapshot: card.displayNameSnapshot,
       batchLabelSnapshot: card.batchLabelSnapshot,

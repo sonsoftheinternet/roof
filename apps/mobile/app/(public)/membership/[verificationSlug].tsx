@@ -1,18 +1,45 @@
 import { useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SealCheckIcon, WarningCircleIcon } from "phosphor-react-native";
+import { useEffect, useRef } from "react";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { WarningCircleIcon } from "phosphor-react-native";
 
-import { BrandLogo } from "@/components/brand-assets";
+import { BrandLogo, BrandRoof } from "@/components/brand-assets";
+import { MembershipCardPatch } from "@/components/membership-card-patch";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "@/lib/convex";
 import { colors, layout } from "@/lib/theme";
 
-function formatIssueDate(value: number) {
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(value));
+function revealStyle(
+  progress: Animated.Value,
+  translateY = 12,
+  startScale = 0.985,
+) {
+  return {
+    opacity: progress,
+    transform: [
+      {
+        translateY: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [translateY, 0],
+        }),
+      },
+      {
+        scale: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [startScale, 1],
+        }),
+      },
+    ],
+  };
 }
 
 export default function MembershipVerificationScreen() {
@@ -23,6 +50,114 @@ export default function MembershipVerificationScreen() {
     api.membershipCards.getByVerificationSlug,
     verificationSlug ? { verificationSlug } : "skip",
   );
+  const brandTravelProgress = useRef(new Animated.Value(0)).current;
+  const logoProgress = useRef(new Animated.Value(0)).current;
+  const wordmarkProgress = useRef(new Animated.Value(0)).current;
+  const cardProgress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!verificationSlug || card === undefined || card === null) {
+      return;
+    }
+
+    let animation: Animated.CompositeAnimation | null = null;
+    let isMounted = true;
+    const values = [
+      brandTravelProgress,
+      logoProgress,
+      wordmarkProgress,
+      cardProgress,
+    ];
+
+    function finishImmediately() {
+      values.forEach((value) => value.setValue(1));
+    }
+
+    function runIntro() {
+      values.forEach((value) => value.setValue(0));
+      animation = Animated.sequence([
+        Animated.timing(logoProgress, {
+          toValue: 1,
+          duration: 420,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(wordmarkProgress, {
+          toValue: 1,
+          duration: 620,
+          easing: Easing.bezier(0.16, 1, 0.3, 1),
+          useNativeDriver: true,
+        }),
+        Animated.sequence([
+          Animated.timing(brandTravelProgress, {
+            toValue: -0.015,
+            duration: 220,
+            easing: Easing.inOut(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(brandTravelProgress, {
+            toValue: 1,
+            duration: 720,
+            easing: Easing.bezier(0.16, 1, 0.3, 1),
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.timing(cardProgress, {
+          toValue: 1,
+          duration: 520,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]);
+      animation.start();
+    }
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduceMotionEnabled) => {
+        if (!isMounted) {
+          return;
+        }
+
+        if (reduceMotionEnabled) {
+          finishImmediately();
+          return;
+        }
+
+        runIntro();
+      })
+      .catch(() => {
+        if (isMounted) {
+          runIntro();
+        }
+      });
+
+    const reduceMotionSubscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (reduceMotionEnabled) => {
+        animation?.stop();
+
+        if (reduceMotionEnabled) {
+          finishImmediately();
+          return;
+        }
+
+        runIntro();
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      animation?.stop();
+      reduceMotionSubscription.remove();
+    };
+  }, [
+    brandTravelProgress,
+    card,
+    cardProgress,
+    logoProgress,
+    verificationSlug,
+    wordmarkProgress,
+  ]);
 
   if (!verificationSlug) {
     return (
@@ -50,45 +185,45 @@ export default function MembershipVerificationScreen() {
     );
   }
 
-  const isActive = card.status === "active";
-
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <BrandLogo color={colors.ink} width={86} height={30} />
-      <View style={styles.card}>
-        <View style={styles.cardTopline}>
-          <Text style={styles.eyebrow}>Verified membership</Text>
-          <View style={[styles.statusPill, !isActive ? styles.statusPillRevoked : null]}>
-            {isActive ? (
-              <SealCheckIcon color={colors.background} size={16} weight="fill" />
-            ) : (
-              <WarningCircleIcon color={colors.background} size={16} weight="fill" />
-            )}
-            <Text style={styles.statusText}>{isActive ? "Active" : "Revoked"}</Text>
-          </View>
-        </View>
+      <Animated.View
+        style={[
+          styles.brandLockup,
+          {
+            transform: [
+              {
+                translateY: brandTravelProgress.interpolate({
+                  inputRange: [-0.015, 0, 1],
+                  outputRange: [168, 160, 0],
+                }),
+              },
+              {
+                scale: brandTravelProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1.08, 1],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Animated.View style={[styles.logoMark, revealStyle(logoProgress, 8, 0.97)]}>
+          <BrandRoof color={colors.ink} height={48} width={78} />
+        </Animated.View>
+        <Animated.View
+          accessible
+          accessibilityLabel="Roof"
+          accessibilityRole="image"
+          style={[styles.wordmark, revealStyle(wordmarkProgress, 9, 0.985)]}
+        >
+          <BrandLogo color={colors.ink} height={42} width={120} />
+        </Animated.View>
+      </Animated.View>
 
-        <Text style={styles.memberName}>{card.displayNameSnapshot}</Text>
-        <Text style={styles.place}>
-          SOTI {card.placeNameSnapshot} {card.credentialYear}
-        </Text>
-
-        <View style={styles.idBlock}>
-          <Text style={styles.idLabel}>Membership ID</Text>
-          <Text style={styles.idValue}>{card.displayId}</Text>
-        </View>
-
-        <View style={styles.details}>
-          <Text style={styles.detailLabel}>Batch</Text>
-          <Text style={styles.detailValue}>
-            {card.batchLabelSnapshot}
-            {card.batchHouseNameSnapshot ? ` - ${card.batchHouseNameSnapshot}` : ""}
-          </Text>
-
-          <Text style={styles.detailLabel}>Issued</Text>
-          <Text style={styles.detailValue}>{formatIssueDate(card.issuedAt)}</Text>
-        </View>
-      </View>
+      <Animated.View style={[styles.cardReveal, revealStyle(cardProgress, 22, 0.985)]}>
+        <MembershipCardPatch card={card} />
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -100,10 +235,11 @@ const styles = StyleSheet.create({
   },
   content: {
     alignSelf: "center",
-    gap: 24,
+    gap: 28,
+    justifyContent: "center",
     maxWidth: layout.readingMaxWidth,
+    minHeight: "100%",
     padding: layout.pagePadding,
-    paddingTop: 34,
     width: "100%",
   },
   centered: {
@@ -126,85 +262,22 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     textAlign: "center",
   },
-  card: {
-    backgroundColor: colors.ink,
-    borderRadius: 8,
-    gap: 16,
-    padding: 22,
-  },
-  cardTopline: {
+  brandLockup: {
     alignItems: "center",
-    flexDirection: "row",
+    alignSelf: "center",
     gap: 12,
-    justifyContent: "space-between",
   },
-  eyebrow: {
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-  },
-  statusPill: {
+  logoMark: {
     alignItems: "center",
-    backgroundColor: "#246b48",
-    borderRadius: 6,
-    flexDirection: "row",
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
+    justifyContent: "center",
   },
-  statusPillRevoked: {
-    backgroundColor: colors.danger,
+  wordmark: {
+    alignItems: "center",
+    height: 42,
+    justifyContent: "center",
+    width: 120,
   },
-  statusText: {
-    color: colors.background,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  memberName: {
-    color: colors.background,
-    fontSize: 32,
-    fontWeight: "900",
-    lineHeight: 38,
-  },
-  place: {
-    color: colors.accent,
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  idBlock: {
-    borderColor: "rgba(246, 241, 231, 0.24)",
-    borderRadius: 6,
-    borderWidth: 1,
-    gap: 5,
-    padding: 14,
-  },
-  idLabel: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-  },
-  idValue: {
-    color: colors.background,
-    fontSize: 24,
-    fontWeight: "900",
-    lineHeight: 30,
-  },
-  details: {
-    gap: 5,
-  },
-  detailLabel: {
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-  },
-  detailValue: {
-    color: colors.background,
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 8,
+  cardReveal: {
+    width: "100%",
   },
 });
-

@@ -1,5 +1,6 @@
 export const SOTI_MEMBERSHIP_NAME = "SOTI Membership Card 2026";
 export const SOTI_ISSUER_NAME = "SOTI";
+export const SOTI_LINKEDIN_ORGANIZATION_ID = "109682917";
 
 type MembershipCardLinkData = {
   credentialYear: number;
@@ -34,13 +35,15 @@ export function getLinkedInAddToProfileUrl(card: MembershipCardLinkData) {
   const issueMonth = Number.isNaN(issueDate.getTime())
     ? 1
     : issueDate.getUTCMonth() + 1;
-  const params = new URLSearchParams({
-    pfCertificationName: SOTI_MEMBERSHIP_NAME,
-    pfCertificationUrl: getMembershipVerificationUrl(card),
-    pfLicenseNo: card.displayId,
-    pfCertStartDate: `${issueYear}${String(issueMonth).padStart(2, "0")}`,
-  });
+  const params = new URLSearchParams();
+
+  params.set("startTask", "CERTIFICATION_NAME");
+  params.set("name", SOTI_MEMBERSHIP_NAME);
+  params.set("organizationId", SOTI_LINKEDIN_ORGANIZATION_ID);
+  params.set("issueYear", String(issueYear));
+  params.set("issueMonth", String(issueMonth));
+  params.set("certId", card.displayId);
+  params.set("certUrl", getMembershipVerificationUrl(card));
 
   return `https://www.linkedin.com/profile/add?${params.toString()}`;
 }
-
