@@ -98,6 +98,7 @@ export function AppDrawerContent(
   const pathname = usePathname();
   const router = useRouter();
   const viewerState = useQuery(api.users.viewerState, {});
+  const unreadCount = useQuery(api.notifications.unreadCount, {});
   const { signOut } = useAuthActions();
   const username =
     viewerState?.kind === "active" ? `@${viewerState.user.username}` : "@builder";
@@ -130,12 +131,26 @@ export function AppDrawerContent(
             (activePath) => pathname === activePath || pathname.endsWith(activePath),
           );
           const DrawerIcon = item.icon;
+          const showInboxDot =
+            item.key === "inbox" && (unreadCount ?? 0) > 0;
 
           return (
             <DrawerItem
               key={item.key}
               focused={focused}
-              label={item.label}
+              label={() => (
+                <View style={styles.drawerLabelRow}>
+                  <Text
+                    style={[
+                      styles.drawerLabel,
+                      focused ? styles.drawerLabelActive : null,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                  {showInboxDot ? <View style={styles.inboxDot} /> : null}
+                </View>
+              )}
               onPress={() => {
                 router.navigate(item.href as never);
 
@@ -153,10 +168,6 @@ export function AppDrawerContent(
                   weight={focused ? "fill" : "regular"}
                 />
               )}
-              labelStyle={[
-                styles.drawerLabel,
-                focused ? styles.drawerLabelActive : null,
-              ]}
               style={styles.drawerItem}
             />
           );
@@ -195,6 +206,11 @@ const styles = StyleSheet.create({
   drawerItem: {
     borderRadius: 8,
   },
+  drawerLabelRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
   drawerLabel: {
     color: colors.ink,
     fontSize: 15,
@@ -203,6 +219,12 @@ const styles = StyleSheet.create({
   drawerLabelActive: {
     color: colors.selected,
     fontWeight: "800",
+  },
+  inboxDot: {
+    backgroundColor: colors.danger,
+    borderRadius: 5,
+    height: 9,
+    width: 9,
   },
   signOutLabel: {
     color: colors.muted,
