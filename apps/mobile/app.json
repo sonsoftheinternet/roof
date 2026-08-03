@@ -43,15 +43,14 @@
           }
         }
       ],
-      "expo-asset",
       [
         "expo-media-library",
         {
           "granularPermissions": [
-            "video"
+            "photo"
           ],
-          "photosPermission": "Allow Proof Social to access videos you choose.",
-          "savePhotosPermission": "Allow Proof Social to save your SOTI membership video."
+          "photosPermission": "Allow Proof Social to access images you choose.",
+          "savePhotosPermission": "Allow Proof Social to save your SOTI membership badge."
         }
       ]
     ],

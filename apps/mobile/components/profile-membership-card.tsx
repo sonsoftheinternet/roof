@@ -22,13 +22,10 @@ import { colors } from "@/lib/theme";
 
 export function ProfileMembershipCard() {
   const membership = useQuery(api.membershipCards.getMine, {});
-  const membershipVideo = useQuery(api.membershipVideos.getMine, {});
   const claimMembership = useMutation(api.membershipCards.claimMine);
   const markLinkedInAdded = useMutation(api.membershipCards.markLinkedInAdded);
-  const requestMembershipVideo = useMutation(api.membershipVideos.requestMine);
   const [isClaiming, setIsClaiming] = useState(false);
   const [isOpeningLinkedIn, setIsOpeningLinkedIn] = useState(false);
-  const [isRequestingVideo, setIsRequestingVideo] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
 
   async function handleClaimMembership() {
@@ -81,33 +78,8 @@ export function ProfileMembershipCard() {
     await Linking.openURL(getMembershipVerificationUrl(membership.card));
   }
 
-  async function handleRequestMembershipVideo() {
-    if (membership?.kind !== "claimed") {
-      return;
-    }
-
-    try {
-      setIsRequestingVideo(true);
-      await requestMembershipVideo({});
-    } catch (error) {
-      Alert.alert(
-        "Could not create your film",
-        error instanceof Error ? error.message : "Try again in a moment.",
-      );
-    } finally {
-      setIsRequestingVideo(false);
-    }
-  }
-
   function handleOpenShare() {
     setIsShareOpen(true);
-
-    if (
-      membershipVideo === undefined ||
-      membershipVideo.status === "not_requested"
-    ) {
-      void handleRequestMembershipVideo();
-    }
   }
 
   if (membership?.kind === "eligible") {
@@ -160,18 +132,8 @@ export function ProfileMembershipCard() {
                 weight="bold"
               />
             ),
-            isPending: isRequestingVideo,
-            label:
-              membershipVideo?.status === "ready"
-                ? "Share personal film"
-                : membershipVideo?.status === "queued" ||
-                    membershipVideo?.status === "rendering"
-                  ? "Film is rendering"
-                  : membershipVideo?.status === "failed"
-                    ? "Review personal film"
-                    : "Create personal film",
+            label: "Share personal badge",
             onPress: handleOpenShare,
-            pendingLabel: "Starting your film",
           }}
           secondaryAction={{
             disabled: isOpeningLinkedIn || membership.card.status !== "active",
@@ -201,10 +163,7 @@ export function ProfileMembershipCard() {
         />
         <MembershipShareSheet
           card={membership.card}
-          isRequestingVideo={isRequestingVideo}
           onClose={() => setIsShareOpen(false)}
-          onRequestVideo={() => void handleRequestMembershipVideo()}
-          videoState={membershipVideo}
           visible={isShareOpen}
         />
       </>

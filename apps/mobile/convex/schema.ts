@@ -80,24 +80,6 @@ export default defineSchema({
       "credentialYear",
       "sequenceNumber",
     ]),
-  membershipVideoRenders: defineTable({
-    cardId: v.id("membershipCards"),
-    userId: v.id("users"),
-    renderVersion: v.number(),
-    renderToken: v.string(),
-    status: v.union(
-      v.literal("queued"),
-      v.literal("rendering"),
-      v.literal("ready"),
-      v.literal("failed"),
-    ),
-    storageId: v.union(v.id("_storage"), v.null()),
-    failureMessage: v.union(v.string(), v.null()),
-    requestedAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_cardId", ["cardId"])
-    .index("by_userId", ["userId"]),
   membershipCounters: defineTable({
     scope: v.string(),
     credentialYear: v.number(),

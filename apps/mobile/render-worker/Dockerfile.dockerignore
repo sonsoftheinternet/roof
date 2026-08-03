@@ -1,6 +1,0 @@
-.env
-.env.*
-.expo
-.prototype-output
-assets/videos
-node_modules

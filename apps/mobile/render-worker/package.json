@@ -1,8 +1,0 @@
-{
-  "name": "soti-membership-renderer",
-  "private": true,
-  "dependencies": {
-    "@shopify/react-native-skia": "2.2.12",
-    "react": "19.1.0"
-  }
-}
