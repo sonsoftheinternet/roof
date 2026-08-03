@@ -42,6 +42,17 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      "expo-asset",
+      [
+        "expo-media-library",
+        {
+          "granularPermissions": [
+            "video"
+          ],
+          "photosPermission": "Allow Proof Social to access videos you choose.",
+          "savePhotosPermission": "Allow Proof Social to save your SOTI membership video."
+        }
       ]
     ],
     "experiments": {

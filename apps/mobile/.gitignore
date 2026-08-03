@@ -42,5 +42,8 @@ app-example
 /ios
 /android
 
+# throwaway visual prototype output
+.prototype-output/
+
 .ds_store
 .DS_Store

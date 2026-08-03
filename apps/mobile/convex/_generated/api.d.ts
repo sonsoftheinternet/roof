@@ -20,6 +20,7 @@ import type * as lib_membership from "../lib/membership.js";
 import type * as lib_mentions from "../lib/mentions.js";
 import type * as map from "../map.js";
 import type * as membershipCards from "../membershipCards.js";
+import type * as membershipVideos from "../membershipVideos.js";
 import type * as notifications from "../notifications.js";
 import type * as posts from "../posts.js";
 import type * as users from "../users.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   "lib/mentions": typeof lib_mentions;
   map: typeof map;
   membershipCards: typeof membershipCards;
+  membershipVideos: typeof membershipVideos;
   notifications: typeof notifications;
   posts: typeof posts;
   users: typeof users;
