@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { Alert, Linking, StyleSheet, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import {
+  Alert,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import {
   ArrowSquareOutIcon,
   IdentificationCardIcon,
@@ -9,7 +16,7 @@ import {
 } from "phosphor-react-native";
 import { openBrowserAsync, WebBrowserPresentationStyle } from "expo-web-browser";
 
-import { MembershipCardPatch } from "@/components/membership-card-patch";
+import { MembershipBadgeDisplay } from "@/components/membership-badge-display";
 import { MembershipShareSheet } from "@/components/membership-share-sheet";
 import { PrimaryButton } from "@/components/primary-button";
 import { api } from "@/convex/_generated/api";
@@ -119,48 +126,78 @@ export function ProfileMembershipCard() {
   }
 
   if (membership?.kind === "claimed") {
+    const isActive = membership.card.status === "active";
+
     return (
       <>
-        <MembershipCardPatch
-          card={membership.card}
-          primaryAction={{
-            disabled: membership.card.status !== "active",
-            icon: (
-              <ShareNetworkIcon
-                color={colors.background}
-                size={18}
-                weight="bold"
+        <View style={styles.claimedMembership}>
+          <MembershipBadgeDisplay card={membership.card} />
+
+          <View style={styles.membershipStatusRow}>
+            <View style={styles.membershipStatusCopy}>
+              <View style={styles.membershipStatusHeading}>
+                <View
+                  style={[
+                    styles.membershipStatusDot,
+                    !isActive ? styles.membershipStatusDotRevoked : null,
+                  ]}
+                />
+                <Text style={styles.membershipStatusTitle}>
+                  {isActive ? "Active membership" : "Membership revoked"}
+                </Text>
+              </View>
+              <Text style={styles.membershipStatusMeta}>
+                {membership.card.batchLabelSnapshot}
+                {membership.card.batchHouseNameSnapshot
+                  ? ` · ${membership.card.batchHouseNameSnapshot}`
+                  : ""}
+              </Text>
+            </View>
+            <Text style={styles.membershipSerial}>
+              #{String(membership.card.sequenceNumber).padStart(3, "0")}
+            </Text>
+          </View>
+
+          <View style={styles.membershipActions}>
+            <PrimaryButton
+              disabled={!isActive}
+              label="Share personal badge"
+              leadingIcon={
+                <ShareNetworkIcon
+                  color={colors.background}
+                  size={18}
+                  weight="bold"
+                />
+              }
+              onPress={handleOpenShare}
+            />
+            <View style={styles.membershipSecondaryActions}>
+              <MembershipSecondaryAction
+                disabled={isOpeningLinkedIn || !isActive}
+                icon={
+                  <LinkedinLogoIcon
+                    color={colors.selected}
+                    size={18}
+                    weight="fill"
+                  />
+                }
+                label={isOpeningLinkedIn ? "Opening" : "Add to LinkedIn"}
+                onPress={() => void handleOpenLinkedIn()}
               />
-            ),
-            label: "Share personal badge",
-            onPress: handleOpenShare,
-          }}
-          secondaryAction={{
-            disabled: isOpeningLinkedIn || membership.card.status !== "active",
-            icon: (
-              <LinkedinLogoIcon
-                color={colors.selected}
-                size={18}
-                weight="fill"
+              <MembershipSecondaryAction
+                icon={
+                  <ArrowSquareOutIcon
+                    color={colors.selected}
+                    size={18}
+                    weight="bold"
+                  />
+                }
+                label="Verify"
+                onPress={() => void handleOpenVerification()}
               />
-            ),
-            isPending: isOpeningLinkedIn,
-            label: "Add to LinkedIn",
-            onPress: () => void handleOpenLinkedIn(),
-            pendingLabel: "Opening",
-          }}
-          tertiaryAction={{
-            icon: (
-              <ArrowSquareOutIcon
-                color={colors.selected}
-                size={18}
-                weight="bold"
-              />
-            ),
-            label: "Verify",
-            onPress: () => void handleOpenVerification(),
-          }}
-        />
+            </View>
+          </View>
+        </View>
         <MembershipShareSheet
           card={membership.card}
           onClose={() => setIsShareOpen(false)}
@@ -173,7 +210,112 @@ export function ProfileMembershipCard() {
   return null;
 }
 
+function MembershipSecondaryAction({
+  disabled,
+  icon,
+  label,
+  onPress,
+}: {
+  disabled?: boolean;
+  icon: ReactNode;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.membershipSecondaryAction,
+        pressed ? styles.membershipActionPressed : null,
+        disabled ? styles.membershipActionDisabled : null,
+      ]}
+    >
+      {icon}
+      <Text style={styles.membershipSecondaryActionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  claimedMembership: {
+    gap: 16,
+  },
+  membershipActions: {
+    gap: 10,
+  },
+  membershipSecondaryActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  membershipSecondaryAction: {
+    alignItems: "center",
+    backgroundColor: colors.selectedSoft,
+    borderColor: colors.border,
+    borderRadius: 6,
+    borderWidth: 1,
+    flex: 1,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  membershipSecondaryActionText: {
+    color: colors.ink,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  membershipActionPressed: {
+    opacity: 0.9,
+  },
+  membershipActionDisabled: {
+    opacity: 0.55,
+  },
+  membershipStatusRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 16,
+    justifyContent: "space-between",
+    paddingHorizontal: 4,
+  },
+  membershipStatusCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  membershipStatusHeading: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  membershipStatusDot: {
+    backgroundColor: colors.accent,
+    borderRadius: 3,
+    height: 6,
+    width: 6,
+  },
+  membershipStatusDotRevoked: {
+    backgroundColor: colors.danger,
+  },
+  membershipStatusTitle: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  membershipStatusMeta: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    paddingLeft: 14,
+  },
+  membershipSerial: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
   membershipPanel: {
     backgroundColor: colors.paper,
     borderColor: colors.border,

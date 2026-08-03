@@ -4,7 +4,7 @@ import {
   useImperativeHandle,
   useMemo,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import {
   Blur,
   Canvas,
@@ -13,16 +13,22 @@ import {
   ImageFormat,
   Line,
   LinearGradient,
-  matchFont,
   Path,
   RoundedRect,
   Shader,
   Skia,
   Text,
   useCanvasRef,
-  useFonts,
+  useFont,
   type SkFont,
+  type Transforms3d,
+  type Uniforms,
 } from "@shopify/react-native-skia";
+import {
+  useDerivedValue,
+  useSharedValue,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import { BRAND_ROOF_PATH } from "@/components/brand-assets";
 import {
@@ -38,10 +44,17 @@ const CARD_HEIGHT = CARD_WIDTH / 1.586;
 const CARD_X = (MEMBERSHIP_BADGE_IMAGE_WIDTH - CARD_WIDTH) / 2;
 const CARD_Y = (MEMBERSHIP_BADGE_IMAGE_HEIGHT - CARD_HEIGHT) / 2 - 10;
 const STILL_PROGRESS = 0.31;
+const STILL_PHASE = STILL_PROGRESS * Math.PI * 2;
+const BASE_ROTATE_X = Math.sin(STILL_PHASE + 0.3) * 0.085 * 0.9;
+const BASE_ROTATE_Y = Math.sin(STILL_PHASE * 2 - 0.7) * 0.11 * 0.9;
+const BASE_ROTATE_Z = Math.sin(STILL_PHASE) * 0.008 * 0.9;
 const METAL_SHADER = Skia.RuntimeEffect.Make(METAL_BADGE_SHADER_SOURCE);
 const BACKGROUND_SHADER = Skia.RuntimeEffect.Make(
   METAL_BADGE_BACKGROUND_SHADER_SOURCE,
 );
+const BARLOW_SEMIBOLD = require("../assets/fonts/prototype/BarlowCondensed-SemiBold.ttf");
+const BARLOW_SEMIBOLD_SOURCE =
+  Platform.OS === "web" ? asWebFontAsset(BARLOW_SEMIBOLD) : BARLOW_SEMIBOLD;
 
 type MembershipBadgeCard = {
   credentialYear: number;
@@ -49,6 +62,14 @@ type MembershipBadgeCard = {
   displayNameSnapshot: string;
   placeNameSnapshot: string;
   sequenceNumber: number;
+};
+
+export type MembershipBadgeInteraction = {
+  engagement: SharedValue<number>;
+  lightX: SharedValue<number>;
+  lightY: SharedValue<number>;
+  pointerX: SharedValue<number>;
+  pointerY: SharedValue<number>;
 };
 
 type BadgeFonts = {
@@ -66,70 +87,52 @@ export const MembershipBadgeArtwork = forwardRef<
   MembershipBadgeArtworkHandle,
   {
     card: MembershipBadgeCard;
+    interaction?: MembershipBadgeInteraction;
     onReadyChange?: (ready: boolean) => void;
     previewWidth: number;
   }
 >(function MembershipBadgeArtwork(
-  { card, onReadyChange, previewWidth },
+  { card, interaction, onReadyChange, previewWidth },
   forwardedRef,
 ) {
   const canvasRef = useCanvasRef();
-  const fontManager = useFonts({
-    "Barlow Condensed": [
-      require("../assets/fonts/prototype/BarlowCondensed-Regular.ttf"),
-      require("../assets/fonts/prototype/BarlowCondensed-SemiBold.ttf"),
-    ],
-  });
+  const nameSize = useMemo(() => {
+    const nameLength = card.displayNameSnapshot.trim().length;
+
+    return nameLength <= 16
+      ? 60
+      : nameLength <= 22
+        ? 53
+        : nameLength <= 28
+          ? 46
+          : 40;
+  }, [card.displayNameSnapshot]);
+  const idFont = useFont(BARLOW_SEMIBOLD_SOURCE, 29);
+  const labelFont = useFont(BARLOW_SEMIBOLD_SOURCE, 14);
+  const nameFont = useFont(BARLOW_SEMIBOLD_SOURCE, nameSize);
+  const smallFont = useFont(BARLOW_SEMIBOLD_SOURCE, 22);
+  const idleEngagement = useSharedValue(0);
+  const idleLightX = useSharedValue(0);
+  const idleLightY = useSharedValue(0);
+  const idlePointerX = useSharedValue(0);
+  const idlePointerY = useSharedValue(0);
+  const engagement = interaction?.engagement ?? idleEngagement;
+  const lightX = interaction?.lightX ?? idleLightX;
+  const lightY = interaction?.lightY ?? idleLightY;
+  const pointerX = interaction?.pointerX ?? idlePointerX;
+  const pointerY = interaction?.pointerY ?? idlePointerY;
   const fonts = useMemo<BadgeFonts | null>(() => {
-    if (!fontManager) {
+    if (!idFont || !labelFont || !nameFont || !smallFont) {
       return null;
     }
 
-    const nameLength = card.displayNameSnapshot.trim().length;
-    const nameSize =
-      nameLength <= 16
-        ? 46
-        : nameLength <= 22
-          ? 40
-          : nameLength <= 28
-            ? 34
-            : 30;
-
     return {
-      id: matchFont(
-        {
-          fontFamily: "Barlow Condensed",
-          fontSize: 29,
-          fontWeight: "600",
-        },
-        fontManager,
-      ),
-      label: matchFont(
-        {
-          fontFamily: "Barlow Condensed",
-          fontSize: 14,
-          fontWeight: "600",
-        },
-        fontManager,
-      ),
-      name: matchFont(
-        {
-          fontFamily: "Barlow Condensed",
-          fontSize: nameSize,
-          fontWeight: "600",
-        },
-        fontManager,
-      ),
-      small: matchFont(
-        {
-          fontFamily: "Barlow Condensed",
-          fontSize: 18,
-          fontWeight: "400",
-        },
-        fontManager,
-      ),
+      id: idFont,
+      label: labelFont,
+      name: nameFont,
+      small: smallFont,
     };
-  }, [card.displayNameSnapshot, fontManager]);
+  }, [idFont, labelFont, nameFont, smallFont]);
 
   useEffect(() => {
     onReadyChange?.(fonts !== null);
@@ -157,6 +160,11 @@ export const MembershipBadgeArtwork = forwardRef<
   );
 
   const scale = previewWidth / MEMBERSHIP_BADGE_IMAGE_WIDTH;
+  const canvasStyle = {
+    ...StyleSheet.flatten(styles.canvas),
+    transform: Platform.OS === "web" ? `scale(${scale})` : [{ scale }],
+    transformOrigin: "top left",
+  } as unknown as ViewStyle;
 
   return (
     <View
@@ -173,15 +181,19 @@ export const MembershipBadgeArtwork = forwardRef<
         colorSpace="srgb"
         opaque
         ref={canvasRef}
-        style={[
-          styles.canvas,
-          {
-            transform: [{ scale }],
-            transformOrigin: "top left",
-          },
-        ]}
+        style={canvasStyle}
       >
-        {fonts ? <MembershipBadgeScene card={card} fonts={fonts} /> : null}
+        {fonts ? (
+          <MembershipBadgeScene
+            card={card}
+            engagement={engagement}
+            fonts={fonts}
+            lightX={lightX}
+            lightY={lightY}
+            pointerX={pointerX}
+            pointerY={pointerY}
+          />
+        ) : null}
       </Canvas>
     </View>
   );
@@ -189,31 +201,86 @@ export const MembershipBadgeArtwork = forwardRef<
 
 function MembershipBadgeScene({
   card,
+  engagement,
   fonts,
+  lightX,
+  lightY,
+  pointerX,
+  pointerY,
 }: {
   card: MembershipBadgeCard;
+  engagement: SharedValue<number>;
   fonts: BadgeFonts;
+  lightX: SharedValue<number>;
+  lightY: SharedValue<number>;
+  pointerX: SharedValue<number>;
+  pointerY: SharedValue<number>;
 }) {
-  const phase = STILL_PROGRESS * Math.PI * 2;
-  const cardTransform = [
-    {
-      translate: [
-        MEMBERSHIP_BADGE_IMAGE_WIDTH / 2,
-        MEMBERSHIP_BADGE_IMAGE_HEIGHT / 2,
-      ] as [number, number],
-    },
-    { perspective: 1050 },
-    { rotateX: Math.sin(phase + 0.3) * 0.085 * 0.9 },
-    { rotateY: Math.sin(phase * 2 - 0.7) * 0.11 * 0.9 },
-    { rotateZ: Math.sin(phase) * 0.008 * 0.9 },
-    {
-      translate: [
-        -MEMBERSHIP_BADGE_IMAGE_WIDTH / 2,
-        -MEMBERSHIP_BADGE_IMAGE_HEIGHT / 2,
-      ] as [number, number],
-    },
-  ];
-  const serial = `#${String(card.sequenceNumber).padStart(3, "0")}`;
+  const cardTransform = useDerivedValue<Transforms3d>(() => {
+    const motion = engagement.get();
+    const x = pointerX.get() * motion;
+    const y = pointerY.get() * motion;
+
+    return [
+      {
+        translate: [
+          MEMBERSHIP_BADGE_IMAGE_WIDTH / 2,
+          MEMBERSHIP_BADGE_IMAGE_HEIGHT / 2 - motion * 3,
+        ],
+      },
+      { perspective: 1050 },
+      { rotateX: BASE_ROTATE_X - y * 0.105 },
+      { rotateY: BASE_ROTATE_Y + x * 0.125 },
+      { rotateZ: BASE_ROTATE_Z + x * 0.004 },
+      { scale: 1 + motion * 0.01 },
+      {
+        translate: [
+          -MEMBERSHIP_BADGE_IMAGE_WIDTH / 2,
+          -MEMBERSHIP_BADGE_IMAGE_HEIGHT / 2,
+        ],
+      },
+    ];
+  });
+  const backgroundUniforms = useDerivedValue<Uniforms>(() => {
+    const motion = engagement.get();
+    const x = lightX.get() * motion;
+    const y = lightY.get() * motion;
+
+    return {
+      u_motion: motion,
+      u_progress: STILL_PROGRESS + x * 0.035,
+      u_resolution: {
+        x: MEMBERSHIP_BADGE_IMAGE_WIDTH,
+        y: MEMBERSHIP_BADGE_IMAGE_HEIGHT,
+      },
+      u_touch: { x, y },
+      u_variant: 0,
+    };
+  });
+  const metalUniforms = useDerivedValue<Uniforms>(() => {
+    const motion = engagement.get();
+    const x = lightX.get() * motion;
+    const y = lightY.get() * motion;
+
+    return {
+      u_motion: motion,
+      u_origin: { x: CARD_X, y: CARD_Y },
+      u_progress: STILL_PROGRESS + x * 0.035,
+      u_size: { x: CARD_WIDTH, y: CARD_HEIGHT },
+      u_touch: { x, y },
+      u_variant: 0,
+    };
+  });
+  const parsedSequenceNumber = Number.parseInt(
+    card.displayId.match(/(\d+)$/)?.[1] ?? "",
+    10,
+  );
+  const sequenceNumber = Number.isFinite(card.sequenceNumber)
+    ? card.sequenceNumber
+    : parsedSequenceNumber;
+  const serial = Number.isFinite(sequenceNumber)
+    ? `#${String(sequenceNumber).padStart(3, "0")}`
+    : "#—";
 
   return (
     <Group>
@@ -221,15 +288,7 @@ function MembershipBadgeScene({
         {BACKGROUND_SHADER ? (
           <Shader
             source={BACKGROUND_SHADER}
-            uniforms={{
-              u_progress: STILL_PROGRESS,
-              u_resolution: {
-                x: MEMBERSHIP_BADGE_IMAGE_WIDTH,
-                y: MEMBERSHIP_BADGE_IMAGE_HEIGHT,
-              },
-              u_touch: { x: 0, y: 0 },
-              u_variant: 0,
-            }}
+            uniforms={backgroundUniforms}
           />
         ) : null}
       </Fill>
@@ -269,13 +328,7 @@ function MembershipBadgeScene({
           {METAL_SHADER ? (
             <Shader
               source={METAL_SHADER}
-              uniforms={{
-                u_origin: { x: CARD_X, y: CARD_Y },
-                u_progress: STILL_PROGRESS,
-                u_size: { x: CARD_WIDTH, y: CARD_HEIGHT },
-                u_touch: { x: 0, y: 0 },
-                u_variant: 0,
-              }}
+              uniforms={metalUniforms}
             />
           ) : null}
         </RoundedRect>
@@ -302,7 +355,7 @@ function MembershipBadgeScene({
 
         <RoofMark
           color="rgba(25,29,32,0.84)"
-          scale={0.28}
+          scale={0.44}
           x={CARD_X + 31}
           y={CARD_Y + 27}
         />
@@ -318,17 +371,17 @@ function MembershipBadgeScene({
           font={fonts.name}
           text={card.displayNameSnapshot.trim().toUpperCase().slice(0, 36)}
           x={CARD_X + 34}
-          y={CARD_Y + 159}
+          y={CARD_Y + 166}
         />
         <EngravedText
-          color="rgba(25,29,32,0.66)"
+          color="rgba(20,24,27,0.78)"
           font={fonts.small}
           text={`${card.placeNameSnapshot} · ${card.credentialYear}`
             .trim()
             .toUpperCase()
             .slice(0, 38)}
           x={CARD_X + 36}
-          y={CARD_Y + 190}
+          y={CARD_Y + 202}
         />
         <Line
           color="rgba(20,24,27,0.28)"
@@ -413,6 +466,13 @@ function nextFrame() {
   return new Promise<void>((resolve) => {
     requestAnimationFrame(() => resolve());
   });
+}
+
+function asWebFontAsset(uri: string) {
+  return {
+    __esModule: true as const,
+    default: uri,
+  };
 }
 
 const styles = StyleSheet.create({
