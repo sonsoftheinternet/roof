@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
 import { getCurrentUser, requireActiveUser, resolveInviteState } from "./lib/auth";
+import { normalizeUsername } from "./lib/community";
 
 const locationValidator = v.object({
   cityName: v.string(),
@@ -87,6 +88,26 @@ function normalizePhone(phone: string | undefined) {
   }
 
   return trimmed.startsWith("+") ? `+${digits}` : digits;
+}
+
+function normalizeProfileUsername(username: string) {
+  const normalized = normalizeUsername(username);
+
+  if (!/^[a-z0-9-]{1,39}$/.test(normalized)) {
+    throw new Error("Use up to 39 lowercase letters, numbers, or hyphens for your username.");
+  }
+
+  return normalized;
+}
+
+function normalizeDisplayName(displayName: string) {
+  const normalized = displayName.trim();
+
+  if (!normalized) {
+    throw new Error("Add a display name before saving your profile.");
+  }
+
+  return normalized;
 }
 
 async function resolveBatches(ctx: any, batchIds: string[] | undefined) {
@@ -302,6 +323,7 @@ export const searchCities = action({
 
 export const completeProfile = action({
   args: {
+    username: v.string(),
     displayName: v.string(),
     bio: v.string(),
     phone: v.optional(v.string()),
@@ -321,13 +343,16 @@ export const completeProfile = action({
       throw new Error("Your account is not ready for onboarding.");
     }
 
+    const username = normalizeProfileUsername(args.username);
+    const displayName = normalizeDisplayName(args.displayName);
     const location = args.location
       ? normalizeLocation(args.location)
       : await geocodeCity(args.cityName ?? "");
 
     await ctx.runMutation(internal.users.applyProfileUpdate, {
       userId: authUserId,
-      displayName: args.displayName.trim(),
+      username,
+      displayName,
       bio: args.bio.trim(),
       phone: normalizePhone(args.phone),
       batchIds: viewer.invite.batchIds,
@@ -342,6 +367,7 @@ export const completeProfile = action({
 
 export const updateMyProfile = action({
   args: {
+    username: v.string(),
     displayName: v.string(),
     bio: v.string(),
     phone: v.optional(v.string()),
@@ -361,13 +387,16 @@ export const updateMyProfile = action({
       throw new Error("Only active members can update their profile.");
     }
 
+    const username = normalizeProfileUsername(args.username);
+    const displayName = normalizeDisplayName(args.displayName);
     const location = args.location
       ? normalizeLocation(args.location)
       : await geocodeCity(args.cityName ?? "");
 
     await ctx.runMutation(internal.users.applyProfileUpdate, {
       userId: authUserId,
-      displayName: args.displayName.trim(),
+      username,
+      displayName,
       bio: args.bio.trim(),
       phone: normalizePhone(args.phone),
       batchIds: viewer.user.batchIds,
@@ -383,6 +412,7 @@ export const updateMyProfile = action({
 export const applyProfileUpdate = internalMutation({
   args: {
     userId: v.id("users"),
+    username: v.string(),
     displayName: v.string(),
     bio: v.string(),
     phone: v.optional(v.string()),
@@ -395,7 +425,18 @@ export const applyProfileUpdate = internalMutation({
     status: v.union(v.literal("invited"), v.literal("active"), v.literal("declined")),
   },
   handler: async (ctx, args) => {
+    const username = normalizeProfileUsername(args.username);
+    const existingUser = await ctx.db
+      .query("users")
+      .withIndex("by_username", (q) => q.eq("username", username))
+      .unique();
+
+    if (existingUser !== null && existingUser._id !== args.userId) {
+      throw new Error("That username is already taken.");
+    }
+
     await ctx.db.patch(args.userId, {
+      username,
       displayName: args.displayName,
       bio: args.bio,
       phone: args.phone,

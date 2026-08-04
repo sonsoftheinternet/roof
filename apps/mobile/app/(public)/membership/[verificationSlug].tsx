@@ -13,7 +13,7 @@ import {
 import { WarningCircleIcon } from "phosphor-react-native";
 
 import { BrandLogo, BrandRoof } from "@/components/brand-assets";
-import { MembershipCardPatch } from "@/components/membership-card-patch";
+import { MembershipBadgeDisplay } from "@/components/membership-badge-display";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "@/lib/convex";
 import { colors, layout } from "@/lib/theme";
@@ -209,7 +209,7 @@ export default function MembershipVerificationScreen() {
         ]}
       >
         <Animated.View style={[styles.logoMark, revealStyle(logoProgress, 8, 0.97)]}>
-          <BrandRoof color={colors.ink} height={48} width={78} />
+          <BrandRoof color={colors.ink} height={37} width={60} />
         </Animated.View>
         <Animated.View
           accessible
@@ -217,12 +217,25 @@ export default function MembershipVerificationScreen() {
           accessibilityRole="image"
           style={[styles.wordmark, revealStyle(wordmarkProgress, 9, 0.985)]}
         >
-          <BrandLogo color={colors.ink} height={42} width={120} />
+          <BrandLogo color={colors.ink} height={34} width={96} />
         </Animated.View>
       </Animated.View>
 
       <Animated.View style={[styles.cardReveal, revealStyle(cardProgress, 22, 0.985)]}>
-        <MembershipCardPatch card={card} />
+        <MembershipBadgeDisplay card={card} />
+        <View style={styles.verificationStatus}>
+          <View
+            style={[
+              styles.verificationDot,
+              card.status === "revoked" ? styles.verificationDotRevoked : null,
+            ]}
+          />
+          <Text style={styles.verificationStatusText}>
+            {card.status === "active"
+              ? "Verified active membership"
+              : "This membership has been revoked"}
+          </Text>
+        </View>
       </Animated.View>
     </ScrollView>
   );
@@ -235,7 +248,7 @@ const styles = StyleSheet.create({
   },
   content: {
     alignSelf: "center",
-    gap: 28,
+    gap: 20,
     justifyContent: "center",
     maxWidth: layout.readingMaxWidth,
     minHeight: "100%",
@@ -265,7 +278,7 @@ const styles = StyleSheet.create({
   brandLockup: {
     alignItems: "center",
     alignSelf: "center",
-    gap: 12,
+    gap: 8,
   },
   logoMark: {
     alignItems: "center",
@@ -273,11 +286,34 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     alignItems: "center",
-    height: 42,
+    height: 34,
     justifyContent: "center",
-    width: 120,
+    width: 96,
   },
   cardReveal: {
+    alignSelf: "center",
+    gap: 16,
+    maxWidth: 720,
     width: "100%",
+  },
+  verificationDot: {
+    backgroundColor: "#7f9d7b",
+    borderRadius: 999,
+    height: 8,
+    width: 8,
+  },
+  verificationDotRevoked: {
+    backgroundColor: colors.danger,
+  },
+  verificationStatus: {
+    alignItems: "center",
+    alignSelf: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  verificationStatusText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

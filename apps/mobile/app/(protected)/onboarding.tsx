@@ -27,6 +27,7 @@ export default function OnboardingScreen() {
       subtitle="Add the basics so other builders know who you are and where they can meet you."
       title="Finish your SOTI House profile"
       initialValues={{
+        username: viewerState.user.username,
         displayName: viewerState.user.displayName,
         bio: viewerState.user.bio ?? "",
         phone: viewerState.user.phone,

@@ -3,6 +3,7 @@ import { Redirect } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { LoadingScreen } from "@/components/loading-screen";
 import { ProfileForm } from "@/components/profile-form";
+import { ProfileMembershipCard } from "@/components/profile-membership-card";
 import { useAction, useQuery } from "@/lib/convex";
 
 export default function ProfileScreen() {
@@ -29,6 +30,7 @@ export default function ProfileScreen() {
       batches={profile?.batches ?? []}
       badgeTypes={profile?.badgeTypes ?? []}
       initialValues={{
+        username: viewerState.user.username,
         displayName: viewerState.user.displayName,
         bio: viewerState.user.bio ?? "",
         phone: viewerState.user.phone,
@@ -38,6 +40,8 @@ export default function ProfileScreen() {
         cityLng: viewerState.user.cityLng,
       }}
       onSubmit={updateMyProfile}
-    />
+    >
+      <ProfileMembershipCard />
+    </ProfileForm>
   );
 }

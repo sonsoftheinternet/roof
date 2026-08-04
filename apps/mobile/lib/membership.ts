@@ -47,3 +47,11 @@ export function getLinkedInAddToProfileUrl(card: MembershipCardLinkData) {
 
   return `https://www.linkedin.com/profile/add?${params.toString()}`;
 }
+
+export function getMembershipShareCaption(card: MembershipCardLinkData) {
+  return [
+    "I’m now a verified member of SOTI — a global community for construction innovators.",
+    `View my membership: ${getMembershipVerificationUrl(card)}`,
+    "#SOTI #ConstructionInnovation",
+  ].join("\n\n");
+}

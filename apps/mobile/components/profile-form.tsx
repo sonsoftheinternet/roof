@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -17,18 +17,24 @@ import { PrimaryButton } from "@/components/primary-button";
 import { colors, layout } from "@/lib/theme";
 import { getWhatsAppUrl, normalizePhoneNumber } from "@/lib/whatsapp";
 
+function normalizeUsernameInput(value: string) {
+  return value.trim().replace(/^@+/, "").toLowerCase();
+}
+
 export function ProfileForm({
   title,
   subtitle,
   initialValues,
   batches = [],
   badgeTypes = [],
+  children,
   submitLabel,
   onSubmit,
 }: {
   title: string;
   subtitle: string;
   initialValues: {
+    username: string;
     displayName: string;
     bio: string;
     phone?: string;
@@ -46,14 +52,17 @@ export function ProfileForm({
     endsOn?: string;
   }[];
   badgeTypes?: ("core")[];
+  children?: ReactNode;
   submitLabel: string;
   onSubmit: (args: {
+    username: string;
     displayName: string;
     bio: string;
     phone?: string;
     location: CityLocation;
   }) => Promise<{ ok: boolean }>;
 }) {
+  const [username, setUsername] = useState(normalizeUsernameInput(initialValues.username));
   const [displayName, setDisplayName] = useState(initialValues.displayName);
   const [bio, setBio] = useState(initialValues.bio);
   const [phone, setPhone] = useState(initialValues.phone ?? "");
@@ -79,6 +88,15 @@ export function ProfileForm({
     }
 
     const normalizedPhone = normalizePhoneNumber(phone);
+    const normalizedUsername = normalizeUsernameInput(username);
+
+    if (!/^[a-z0-9-]{1,39}$/.test(normalizedUsername)) {
+      Alert.alert(
+        "Check the username",
+        "Use up to 39 lowercase letters, numbers, or hyphens.",
+      );
+      return;
+    }
 
     if (normalizedPhone && !getWhatsAppUrl(normalizedPhone)) {
       Alert.alert(
@@ -91,6 +109,7 @@ export function ProfileForm({
     try {
       setIsSaving(true);
       await onSubmit({
+        username: normalizedUsername,
         displayName,
         bio,
         phone: normalizedPhone,
@@ -119,11 +138,30 @@ export function ProfileForm({
           <BatchBadges batches={batches} badgeTypes={badgeTypes} />
         </View>
 
+        {children}
+
+        <View style={styles.section}>
+          <Text style={styles.label}>Username</Text>
+          <View style={styles.usernameField}>
+            <Text style={styles.usernamePrefix}>@</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={(value) => setUsername(normalizeUsernameInput(value))}
+              placeholder="marcos"
+              placeholderTextColor={colors.muted}
+              style={styles.usernameInput}
+              value={username}
+            />
+          </View>
+          <Text style={styles.hint}>Mentions and profile links use this handle.</Text>
+        </View>
+
         <View style={styles.section}>
           <Text style={styles.label}>Display name</Text>
           <TextInput
             onChangeText={setDisplayName}
-            placeholder="How should the House know you?"
+            placeholder="Marcos Valera"
             placeholderTextColor={colors.muted}
             style={styles.input}
             value={displayName}
@@ -174,6 +212,7 @@ export function ProfileForm({
           onPress={() => void handleSubmit()}
           disabled={
             isSaving ||
+            !normalizeUsernameInput(username) ||
             !displayName.trim() ||
             !bio.trim() ||
             location === null
@@ -229,6 +268,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
+  },
+  usernameField: {
+    alignItems: "center",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    flexDirection: "row",
+    paddingHorizontal: 14,
+  },
+  usernamePrefix: {
+    color: colors.muted,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  usernameInput: {
+    color: colors.ink,
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 12,
   },
   textArea: {
     minHeight: 150,

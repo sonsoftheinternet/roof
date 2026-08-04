@@ -36,11 +36,13 @@ export function MembershipCardPatch({
   primaryAction,
   secondaryAction,
   style,
+  tertiaryAction,
 }: {
   card: MembershipCardPatchData;
   primaryAction?: MembershipCardPatchAction;
   secondaryAction?: MembershipCardPatchAction;
   style?: StyleProp<ViewStyle>;
+  tertiaryAction?: MembershipCardPatchAction;
 }) {
   const serialNumber =
     card.sequenceNumber ??
@@ -184,7 +186,7 @@ export function MembershipCardPatch({
     glideCardValue(cardGlowY, normalizedY);
   }
 
-  const hasActions = primaryAction || secondaryAction;
+  const hasActions = primaryAction || secondaryAction || tertiaryAction;
 
   return (
     <Animated.View style={[styles.membershipPatch, animatedCardStyle, style]}>
@@ -236,7 +238,12 @@ export function MembershipCardPatch({
         </Text>
 
         {hasActions ? (
-          <View style={styles.patchActions}>
+          <View
+            style={[
+              styles.patchActions,
+              tertiaryAction ? styles.patchActionsStacked : null,
+            ]}
+          >
             {primaryAction ? (
               <Pressable
                 accessibilityRole="button"
@@ -257,7 +264,48 @@ export function MembershipCardPatch({
                 </Text>
               </Pressable>
             ) : null}
-            {secondaryAction ? (
+            {tertiaryAction ? (
+              <View style={styles.patchSecondaryActions}>
+                {secondaryAction ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={secondaryAction.disabled}
+                    onPress={secondaryAction.onPress}
+                    style={({ pressed }) => [
+                      styles.patchAction,
+                      styles.patchActionSecondary,
+                      pressed ? styles.patchActionActive : null,
+                      secondaryAction.disabled ? styles.patchActionDisabled : null,
+                    ]}
+                  >
+                    {secondaryAction.icon}
+                    <Text style={styles.patchActionSecondaryText}>
+                      {secondaryAction.isPending
+                        ? secondaryAction.pendingLabel ?? secondaryAction.label
+                        : secondaryAction.label}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={tertiaryAction.disabled}
+                  onPress={tertiaryAction.onPress}
+                  style={({ pressed }) => [
+                    styles.patchAction,
+                    styles.patchActionSecondary,
+                    pressed ? styles.patchActionActive : null,
+                    tertiaryAction.disabled ? styles.patchActionDisabled : null,
+                  ]}
+                >
+                  {tertiaryAction.icon}
+                  <Text style={styles.patchActionSecondaryText}>
+                    {tertiaryAction.isPending
+                      ? tertiaryAction.pendingLabel ?? tertiaryAction.label
+                      : tertiaryAction.label}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : secondaryAction ? (
               <Pressable
                 accessibilityRole="button"
                 disabled={secondaryAction.disabled}
@@ -414,6 +462,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   patchActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  patchActionsStacked: {
+    flexDirection: "column",
+  },
+  patchSecondaryActions: {
     flexDirection: "row",
     gap: 10,
   },
